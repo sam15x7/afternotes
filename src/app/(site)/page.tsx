@@ -7,7 +7,6 @@ import { ReelsStrip } from "@/components/ReelsStrip";
 import { Reserve } from "@/components/Reserve";
 import { Sit } from "@/components/Sit";
 import { Statement } from "@/components/Statement";
-import { DoorIntro } from "@/components/fx/DoorIntro";
 import { loadPublicMenu } from "@/lib/menu";
 import { addDays, istNow } from "@/lib/time";
 import { isZone } from "@/lib/zones";
@@ -25,7 +24,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ z
 
   return (
     <main>
-      <DoorIntro />
       <Hero />
       <Statement />
       <House />

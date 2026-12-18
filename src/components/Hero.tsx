@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { dayPhase, openStatus } from "@/lib/time";
+import { dayPhase } from "@/lib/time";
 import { SITE } from "@/lib/site";
 import { HeroVideo } from "./HeroVideo";
-import { OpenBadge } from "./OpenBadge";
 import { Photo } from "./Photo";
 import { HeroScroll } from "./fx/HeroScroll";
 import { Parallax } from "./fx/Parallax";
@@ -18,7 +17,6 @@ const GREETING = {
 const HEADLINE = SITE.tagline.split(" ");
 
 export function Hero() {
-  const status = openStatus();
   const phase = dayPhase();
   return (
     <section id="top" data-phase={phase} className="hero relative isolate min-h-[100svh] overflow-hidden bg-lacquer">
@@ -44,10 +42,7 @@ export function Hero() {
         </div>
 
         <div className="hero-copy relative z-10 md:order-1">
-          <div className="hero-rise" style={{ ["--d" as string]: "0.5s" }}>
-            <OpenBadge initial={status} />
-          </div>
-          <h1 className="display-xl display-hero mt-7 max-w-[13ch] md:max-w-[15ch]" aria-label={SITE.tagline}>
+          <h1 className="display-xl display-hero max-w-[13ch] md:max-w-[15ch]" aria-label={SITE.tagline}>
             {HEADLINE.map((w, i) => (
               <span key={i} aria-hidden>
                 <span className="hero-word" style={{ ["--i" as string]: i }}>

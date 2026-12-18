@@ -37,7 +37,7 @@ const jsonLd = {
  * Runs before first paint: turns on the scroll-reveal styles (html.js) and decides whether the door entrance plays
  * (home page, first visit this session, no #anchor, motion allowed).
  */
-const BOOT = `(function(){var d=document.documentElement;d.classList.add("js");try{var rm=window.matchMedia("(prefers-reduced-motion: reduce)").matches;if(!rm&&location.pathname==="/"&&!location.hash&&!sessionStorage.getItem("an_intro")){d.classList.add("intro-play","intro-lock")}}catch(e){}})();`;
+const BOOT = `document.documentElement.classList.add("js");`;
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (

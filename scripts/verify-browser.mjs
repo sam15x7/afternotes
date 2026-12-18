@@ -70,8 +70,7 @@ for (const [vp, opts] of Object.entries(viewports)) {
     if (path === "/") {
       const hero = await page.locator("video").first().evaluate((v) => ({ src: v.currentSrc, ready: v.readyState }));
       check(`${vp} home: hero video present`, /hero\.mp4$/.test(hero.src), hero.src.split("/").pop());
-      const badge = (await page.locator('[role="status"]').first().innerText()).trim();
-      check(`${vp} home: live open/closed badge`, /Open now|Closed now/.test(badge), badge.replace(/\s+/g, " "));
+      check(`${vp} home: no open/closed badge`, (await page.locator('[role="status"]').count()) === 0);
       const ig = await page.locator('a[href^="https://www.instagram.com/"]').count();
       check(`${vp} home: Instagram links to @afternotes.ccu`, ig >= 8, `${ig} links`);
       check(`${vp} home: Follow CTA`, (await page.getByRole("link", { name: /Follow @afternotes\.ccu/ }).count()) > 0);
@@ -237,28 +236,6 @@ let bookedCode = "";
 
 // ── 6. The immersive layer: entrance door, walk-through, reveals, reduced motion ──
 {
-  // First visit: the door plays, can be skipped, and does not come back this session
-  const ctx = await browser.newContext(viewports.desktop);
-  const page = await ctx.newPage();
-  await page.goto(BASE + "/", { waitUntil: "load" });
-  check("first visit plays the door entrance", (await page.locator("#door-intro").count()) === 1 && (await page.evaluate(() => document.documentElement.classList.contains("intro-play"))));
-  await page.screenshot({ path: ".screenshots/desktop-door-intro.png" });
-  await page.getByRole("button", { name: "Skip" }).click();
-  await page.waitForSelector("#door-intro", { state: "detached" });
-  check("skipping the door unlocks scrolling", !(await page.evaluate(() => document.documentElement.classList.contains("intro-lock"))));
-  await page.reload({ waitUntil: "load" });
-  check("the door does not replay on the same session", (await page.locator("#door-intro").count()) === 0 && !(await page.evaluate(() => document.documentElement.classList.contains("intro-play"))));
-  await ctx.close();
-}
-{
-  // Anchor links (e.g. from the Instagram bio) never wait behind the door
-  const ctx = await browser.newContext(viewports.mobile);
-  const page = await ctx.newPage();
-  await page.goto(BASE + "/#reserve", { waitUntil: "load" });
-  check("deep links skip the door", (await page.locator("#door-intro").count()) === 0);
-  await ctx.close();
-}
-{
   // Reduced motion: no door, everything visible, nothing left hidden by a reveal
   const ctx = await browser.newContext({ ...viewports.desktop, reducedMotion: "reduce" });
   const page = await ctx.newPage();
@@ -266,7 +243,7 @@ let bookedCode = "";
   await page.waitForTimeout(400);
   const hidden = await page.evaluate(() => document.querySelectorAll("[data-reveal]:not([data-in])").length);
   const h1 = await page.locator("h1").evaluate((e) => ({ op: getComputedStyle(e).opacity, box: e.getBoundingClientRect().height }));
-  check("reduced motion: no door and no hidden reveals", (await page.locator("#door-intro").count()) === 0 && hidden === 0, `${hidden} hidden`);
+  check("reduced motion: no hidden reveals", hidden === 0, `${hidden} hidden`);
   check("reduced motion: the headline is simply there", h1.op === "1" && h1.box > 100);
   await ctx.close();
 }
