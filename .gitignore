@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# env (never commit secrets); the example file is the one exception
+.env*
+!.env.example
+
+# deployment + local data
+.vercel/
+.data/
+
+# next / build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+test-results/
+.screenshots/

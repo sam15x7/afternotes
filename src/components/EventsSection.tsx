@@ -1,0 +1,237 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Photo } from "./Photo";
+import { EVENT_TYPES, type EventType } from "@/lib/event-meta";
+import { SITE, whatsappLink } from "@/lib/site";
+
+const OFFERS: { type: EventType; title: string; text: string }[] = [
+  { type: "glasshouse_dinner", title: "Glasshouse private dinners", text: "Take the glass-walled room for a seated dinner, set menu or chef's-counter evening." },
+  { type: "birthday", title: "Birthdays & celebrations", text: "A reserved corner and a menu planned around your table, with Jain preparations if you need them." },
+  { type: "sector_v_lunch", title: "Sector V team lunches", text: "A short drive from Sector V. Set lunches for teams, planned around your headcount and schedule." },
+];
+
+const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
+export function EventsSection() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [type, setType] = useState<EventType>("glasshouse_dinner");
+  const open = (t: EventType) => {
+    setType(t);
+    ref.current?.showModal();
+  };
+  return (
+    <section id="events" className="bg-night py-24 md:py-32">
+      <div className="mx-auto grid max-w-7xl gap-14 px-5 md:grid-cols-[0.9fr_1.1fr] md:items-center md:gap-20 md:px-10">
+        <div className="arch-frame relative">
+          <div className="arch relative aspect-[4/5]">
+            <Photo name="space-hall" alt="The Hall at afternotes, set for a long table of guests" sizes="(min-width: 768px) 40vw, 90vw" position="50% 60%" />
+          </div>
+        </div>
+        <div>
+          <h2 className="display-lg">Private events &amp; team gatherings</h2>
+          <p className="prose-soft mt-5 text-lg text-paper/75">
+            Whether it&apos;s thirty people from Sector V or twelve for a birthday, we&apos;ll plan the room, the menu and the evening with you.
+          </p>
+          <ul className="mt-10 divide-y divide-paper/15 border-y hairline">
+            {OFFERS.map((o) => (
+              <li key={o.type}>
+                <button type="button" onClick={() => open(o.type)} className="group flex w-full items-start justify-between gap-6 py-6 text-left">
+                  <span>
+                    <span className="block font-display text-2xl group-hover:text-amber">{o.title}</span>
+                    <span className="mt-1 block max-w-md text-paper/65">{o.text}</span>
+                  </span>
+                  <span className="mt-1.5 shrink-0 rounded-full border border-paper/30 px-4 py-1.5 text-sm group-hover:border-amber group-hover:text-amber">Enquire</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <button type="button" className="btn btn-brass" onClick={() => open("glasshouse_dinner")}>
+              Plan an event
+            </button>
+            <a className="btn btn-ghost" href={whatsappLink("Hi Afternotes! I'd like to plan a private event.")} target="_blank" rel="noopener noreferrer">
+              WhatsApp the events team
+            </a>
+          </div>
+        </div>
+      </div>
+      <EventDialog dialogRef={ref} initialType={type} />
+    </section>
+  );
+}
+
+function EventDialog({ dialogRef, initialType }: { dialogRef: React.RefObject<HTMLDialogElement | null>; initialType: EventType }) {
+  const [step, setStep] = useState<"details" | "deposit" | "done">("details");
+  const [form, setForm] = useState({ name: "", phone: "", email: "", company: "", eventType: initialType, guests: 20, preferredDate: "", message: "" });
+  const [cfg, setCfg] = useState<{ upiId: string; depositAmount: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ depositStatus: string; depositRef: string | null; depositAmount: number } | null>(null);
+  const [website, setWebsite] = useState("");
+
+  useEffect(() => setForm((f) => ({ ...f, eventType: initialType })), [initialType]);
+  useEffect(() => {
+    fetch("/api/events", { cache: "no-store" }).then((r) => r.json()).then(setCfg).catch(() => {});
+  }, []);
+
+  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const close = () => {
+    dialogRef.current?.close();
+  };
+  const reset = () => {
+    setStep("details");
+    setError("");
+    setResult(null);
+  };
+
+  async function submit(demoDeposit: boolean) {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, guests: Number(form.guests), demoDeposit, website }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Something went wrong.");
+        setStep("details");
+        return;
+      }
+      setResult(data.inquiry);
+      setStep("done");
+    } catch {
+      setError("We couldn't reach the server. Please try again or call us.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toDeposit(e: React.FormEvent) {
+    e.preventDefault();
+    if (form.name.trim().length < 2) return setError("Add your name so we know who to call back.");
+    if (!/^(\+91|91|0)?[6-9]\d{9}$/.test(form.phone.replace(/[\s\-().]/g, ""))) return setError("Enter a valid Indian mobile number.");
+    setError("");
+    setStep("deposit");
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      onClose={reset}
+      onClick={(e) => e.target === dialogRef.current && close()}
+      className="on-paper m-auto max-h-[92dvh] w-[min(40rem,94vw)] overflow-y-auto rounded-3xl bg-paper p-0 text-ink shadow-2xl"
+      aria-labelledby="event-title"
+    >
+      <div className="p-6 sm:p-9">
+        <div className="flex items-start justify-between gap-4">
+          <h3 id="event-title" className="display-md text-door">
+            {step === "done" ? "Enquiry received" : step === "deposit" ? "Secure your date" : "Plan your event"}
+          </h3>
+          <button type="button" onClick={close} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-door/25 text-xl" aria-label="Close">
+            ×
+          </button>
+        </div>
+
+        {step === "details" && (
+          <form onSubmit={toDeposit} className="mt-6 grid gap-4 sm:grid-cols-2" noValidate>
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-type">Occasion</label>
+              <select id="ev-type" className="field" value={form.eventType} onChange={(e) => set("eventType", e.target.value as EventType)}>
+                {Object.entries(EVENT_TYPES).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-name">Name</label>
+              <input id="ev-name" className="field" autoComplete="name" value={form.name} onChange={(e) => set("name", e.target.value)} />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-phone">Mobile</label>
+              <input id="ev-phone" className="field" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-guests">Guests</label>
+              <input id="ev-guests" className="field" type="number" min={1} max={300} value={form.guests} onChange={(e) => set("guests", Number(e.target.value))} />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-date">Preferred date (optional)</label>
+              <input id="ev-date" className="field" type="date" value={form.preferredDate} onChange={(e) => set("preferredDate", e.target.value)} />
+            </div>
+            {form.eventType === "sector_v_lunch" && (
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-co">Company</label>
+                <input id="ev-co" className="field" autoComplete="organization" value={form.company} onChange={(e) => set("company", e.target.value)} />
+              </div>
+            )}
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-email">Email (optional)</label>
+              <input id="ev-email" className="field" type="email" autoComplete="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-sm text-ink/70" htmlFor="ev-msg">Tell us about it</label>
+              <textarea id="ev-msg" className="field min-h-24" maxLength={800} value={form.message} onChange={(e) => set("message", e.target.value)} placeholder="Dietary needs (Jain, vegan), timings, décor, anything else." />
+            </div>
+            <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden>
+              <label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></label>
+            </div>
+            {error && <p role="alert" className="sm:col-span-2 rounded-xl bg-[#a3382a]/10 px-4 py-3 text-[#7d2a1f]">{error}</p>}
+            <div className="sm:col-span-2">
+              <button type="submit" className="btn btn-door w-full sm:w-auto">Continue</button>
+            </div>
+          </form>
+        )}
+
+        {step === "deposit" && (
+          <div className="mt-6">
+            <p className="rounded-xl border border-[#b7791f] bg-[#fdf0cf] px-4 py-3 font-medium text-[#6b4208]" role="note">
+              Demo mode. No real charge.
+            </p>
+            <p className="mt-5 text-ink/75">
+              A deposit holds your date. This is a preview of the UPI step: nothing is charged and no money moves.
+            </p>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-2xl border border-door/20 p-5">
+              <dt className="text-ink/55">Deposit</dt>
+              <dd className="font-display text-2xl">{rupees(cfg?.depositAmount ?? 5000)}</dd>
+              <dt className="text-ink/55">Pay to (UPI ID)</dt>
+              <dd className="break-all font-mono text-[0.95rem]">{cfg?.upiId ?? "…"}</dd>
+            </dl>
+            {error && <p role="alert" className="mt-4 rounded-xl bg-[#a3382a]/10 px-4 py-3 text-[#7d2a1f]">{error}</p>}
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <button type="button" className="btn btn-door" disabled={busy} onClick={() => submit(true)}>
+                {busy ? "Sending…" : `Simulate UPI deposit of ${rupees(cfg?.depositAmount ?? 5000)}`}
+              </button>
+              <button type="button" className="btn border border-door/40 text-door" disabled={busy} onClick={() => submit(false)}>
+                Skip. Send enquiry only
+              </button>
+            </div>
+            <button type="button" className="mt-4 text-sm underline underline-offset-4 text-ink/60" onClick={() => setStep("details")}>
+              Back to details
+            </button>
+          </div>
+        )}
+
+        {step === "done" && result && (
+          <div className="mt-6">
+            <p className="text-lg text-ink/80">
+              Thank you, {form.name.split(" ")[0]}. Our events team will call you on {form.phone} shortly.
+            </p>
+            {result.depositStatus === "demo_paid" && (
+              <p className="mt-4 rounded-xl border border-[#b7791f] bg-[#fdf0cf] px-4 py-3 text-[#6b4208]">
+                Demo mode. No real charge. Reference {result.depositRef}.
+              </p>
+            )}
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <a className="btn btn-door" href={whatsappLink(`Hi Afternotes! I just sent an event enquiry (${EVENT_TYPES[form.eventType]}, ${form.guests} guests).`)} target="_blank" rel="noopener noreferrer">
+                Message us on WhatsApp
+              </a>
+              <a className="btn border border-door/40 text-door" href={`tel:${SITE.phoneTel}`}>Call {SITE.phoneDisplay}</a>
+            </div>
+          </div>
+        )}
+      </div>
+    </dialog>
+  );
+}
