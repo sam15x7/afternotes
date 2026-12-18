@@ -96,14 +96,27 @@ node scripts/optimize-media.mjs /path/to/afternotes.ccu_brand_kit
 The Instagram grid links each tile to its post using the shortcode from the export's file names (`src/lib/instagram.ts`).
 To refresh it, add a photo and a line there.
 
+## Design and motion
+
+The public site is built around the green door: arched photographs, a brass keyline, Cormorant Garamond over Jost.
+
+- **Entrance:** on the first visit of a browser session, home page only, the door swings open
+  (`src/components/fx/DoorIntro.tsx`). Click, tap, any key or Skip dismisses it. It never plays for deep links
+  (`/#reserve`), for people who prefer reduced motion, or twice in one session.
+- **Scroll effects** share one animation-frame loop (`src/components/fx/scroll.ts`): arched reveals, parallax, the pinned
+  "Rooms of afternotes" walk-through (a swipeable row on phones), the statement that lights word by word, and the brass progress thread.
+- **Reduced motion:** the door, reveals, parallax and the pinned walk-through are all off; everything is simply visible.
+- **No JavaScript:** content stays visible. Hidden "before" states only apply once the page has set `html.js`.
+- **Booking confirmation** offers an "Add to calendar" file (`src/lib/ics.ts`, tested): IST converted to UTC, 90-minute hold.
+
 ## Quality checks
 
 ```bash
 npm run typecheck      # tsc --noEmit
-npm test               # 53 tests on in-memory Postgres
+npm test               # 57 tests on in-memory Postgres
 npm run build
 # with a built server running:
-BASE_URL=http://localhost:3000 OPS_SLUG=<your slug> npm run verify:browser   # desktop + mobile, booking, portal, leak crawl
+BASE_URL=http://localhost:3000 OPS_SLUG=<your slug> npm run verify:browser   # desktop + mobile, booking, portal, leak crawl, motion, failure paths
 ```
 
 Tests cover capacity and clash checks (including concurrent bookings), Jain flag persistence, sold-out toggling end to end,
@@ -111,8 +124,10 @@ session signing, middleware gating, login rate limiting, cookie flags, and that 
 
 ## Known limits
 
-- The Neon driver path is written and typed but was **not exercised against a live Neon database** in this build. All logic
-  is tested on real Postgres (PGlite) using the same SQL. Run `db:migrate` and a test booking once after connecting Neon.
+- On Vercel, `vercel-build` applies the schema and a starter menu to the connected Neon database. The public reads (menu,
+  availability, event settings) and the staff sign-in were checked against it, but no real booking was made there. All booking
+  logic is tested on real Postgres (PGlite) using the same SQL; make one test booking after you connect your own database.
+- If the database is unreachable, the menu falls back to the standard list and booking becomes a WhatsApp request, so guests never see a raw error.
 - Staff share one login (set in env). There are no per-person accounts or audit log.
 - Reservations start as *Pending*; staff confirm them. The WhatsApp button opens a pre-filled message; nothing is sent automatically.
 - The UPI deposit is a demo: it records a clearly fake reference (`DEMO-…`) and never moves money.

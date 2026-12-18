@@ -7,13 +7,17 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
-/** Thumb-reach actions for guests arriving from the Instagram bio. */
+/** Thumb-reach actions for guests arriving from the Instagram bio: a floating capsule, Reserve in brass. */
 export function MobileBar() {
-  const item = "flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[0.78rem] text-paper/90 active:bg-paper/5";
+  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[0.74rem] text-paper/85 transition-colors active:bg-paper/10";
   return (
-    <nav aria-label="Quick actions" className="fixed inset-x-0 bottom-0 z-30 border-t hairline bg-night/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-      <div className="mx-auto flex max-w-md">
-        <Link href="/#reserve" className={`${item} !text-amber`}>
+    <nav
+      aria-label="Quick actions"
+      className="hero-fade fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 rounded-full border border-brass/30 bg-lacquer/80 p-1 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] backdrop-blur-xl md:hidden"
+      style={{ ["--d" as string]: "1.4s" }}
+    >
+      <div className="mx-auto flex max-w-md items-stretch">
+        <Link href="/#reserve" className="flex flex-[1.25] flex-col items-center justify-center gap-0.5 rounded-full bg-gradient-to-b from-[#d9b56f] to-brass py-2 text-[0.74rem] font-medium text-night">
           <Icon d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
           Reserve
         </Link>

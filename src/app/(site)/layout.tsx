@@ -1,6 +1,7 @@
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { MobileBar } from "@/components/MobileBar";
+import { ScrollProgress } from "@/components/fx/ScrollProgress";
 import { SITE } from "@/lib/site";
 
 const jsonLd = {
@@ -32,14 +33,23 @@ const jsonLd = {
   ],
 };
 
+/**
+ * Runs before first paint: turns on the scroll-reveal styles (html.js) and decides whether the door entrance plays
+ * (home page, first visit this session, no #anchor, motion allowed).
+ */
+const BOOT = `(function(){var d=document.documentElement;d.classList.add("js");try{var rm=window.matchMedia("(prefers-reduced-motion: reduce)").matches;if(!rm&&location.pathname==="/"&&!location.hash&&!sessionStorage.getItem("an_intro")){d.classList.add("intro-play","intro-lock")}}catch(e){}})();`;
+
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <script dangerouslySetInnerHTML={{ __html: BOOT }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <ScrollProgress />
       <Header />
       {children}
       <Footer />
       <MobileBar />
+      <div className="film-grain" aria-hidden />
     </>
   );
 }

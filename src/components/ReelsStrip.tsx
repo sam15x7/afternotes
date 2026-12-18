@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Reveal } from "./fx/Reveal";
 
 const REELS = [
   { id: "plates", title: "From the pass" },
@@ -32,10 +33,10 @@ function Reel({ id, title }: { id: string; title: string }) {
   }, []);
 
   return (
-    <li className="w-[58vw] max-w-[17rem] shrink-0 snap-start">
+    <li className="w-[62vw] max-w-[19rem] shrink-0 snap-start">
       <button
         type="button"
-        className="relative block aspect-[9/16] w-full overflow-hidden rounded-2xl bg-door"
+        className="relative block aspect-[9/16] w-full overflow-hidden rounded-[1.5rem] border border-brass/25 bg-door transition-transform duration-700 ease-out hover:-translate-y-1.5"
         onClick={() => {
           const v = ref.current;
           if (!v) return;
@@ -64,19 +65,19 @@ function Reel({ id, title }: { id: string; title: string }) {
           </span>
         )}
       </button>
-      <p className="mt-3 font-display text-xl">{title}</p>
+      <p className="mt-4 font-display text-2xl font-light">{title}</p>
     </li>
   );
 }
 
 export function ReelsStrip() {
   return (
-    <section aria-labelledby="reels-title" className="bg-door py-24">
-      <div className="mx-auto max-w-7xl px-5 md:px-10">
+    <section aria-labelledby="reels-title" className="bg-night py-28 md:py-36">
+      <Reveal variant="fade" className="mx-auto max-w-[90rem] px-5 md:px-12">
         <h2 id="reels-title" className="display-lg max-w-2xl">Behind the pass</h2>
-        <p className="prose-soft mt-4 text-paper/70">Short films from the kitchen, the bar and the floor. Tap to play.</p>
-      </div>
-      <ul className="no-scrollbar mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-2 md:px-[max(2.5rem,calc((100vw-80rem)/2+2.5rem))]">
+        <p className="prose-soft mt-5 text-lg text-paper/70">Short films from the kitchen, the bar and the floor. Tap to play.</p>
+      </Reveal>
+      <ul className="no-scrollbar mt-12 flex snap-x snap-mandatory scroll-px-5 gap-5 overflow-x-auto px-5 pb-2 md:scroll-px-[max(3rem,calc((100vw-90rem)/2+3rem))] md:gap-7 md:px-[max(3rem,calc((100vw-90rem)/2+3rem))]">
         {REELS.map((r) => (
           <Reel key={r.id} {...r} />
         ))}

@@ -34,32 +34,36 @@ export function SignatureTag() {
   );
 }
 
-/** One dish row, used on the printed-paper menu page. */
+/** One dish on the printed-paper menu: name, a dotted leader, the price, then the description in italic. */
 export function DishRow({ item }: { item: MenuItem }) {
   return (
-    <li className={`grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 py-5 ${item.soldOut ? "is-sold-out" : ""}`} aria-label={item.soldOut ? `${item.name}, sold out today` : undefined}>
-      <div className="flex min-w-0 gap-4">
-        {item.image && (
-          <div className="arch-sm relative hidden h-24 w-[4.5rem] shrink-0 bg-door/10 sm:block">
-            <Photo name={item.image.replace("/media/img/", "").replace(".webp", "")} alt={item.name} sizes="72px" />
-          </div>
-        )}
-        <div className="min-w-0">
-          <h3 className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-display text-[1.45rem] font-medium leading-tight">
-            {item.veg && <VegMark />}
-            <span>{item.name}</span>
+    <li className={`group flex gap-4 py-7 sm:gap-6 ${item.soldOut ? "is-sold-out" : ""}`} aria-label={item.soldOut ? `${item.name}, sold out today` : undefined}>
+      {item.image && (
+        <div className="arch-sm relative h-[6.6rem] w-[4.9rem] shrink-0 bg-door/10 shadow-[0_14px_24px_-16px_rgba(15,59,42,0.6)] sm:h-32 sm:w-24">
+          <Photo
+            name={item.image.replace("/media/img/", "").replace(".webp", "")}
+            alt={item.name}
+            sizes="96px"
+            className="transition-transform duration-[1200ms] ease-out group-hover:scale-[1.08]"
+          />
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-3">
+          <h3 className="flex min-w-0 items-start gap-2.5 font-display text-[1.5rem] font-medium leading-tight sm:text-[1.7rem]">
+            {item.veg && <VegMark className="mt-[0.24em]" />}
+            <span className="min-w-0">{item.name}</span>
           </h3>
-          {item.description && <p className="mt-1.5 max-w-[34rem] text-[0.98rem] leading-snug text-ink/70">{item.description}</p>}
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            {item.signature && <SignatureTag />}
-            {item.jain && <JainTag />}
-            {item.soldOut && (
-              <span className="rounded-full border border-ink/40 px-2 py-0.5 text-[0.72rem] font-medium leading-tight text-ink/80">Sold out today</span>
-            )}
-          </div>
+          <span className="leader" aria-hidden />
+          <p className={`font-display text-[1.5rem] font-medium tabular-nums sm:text-[1.7rem] ${item.soldOut ? "line-through decoration-ink/40" : ""}`}>{rupees(item.priceInr)}</p>
+        </div>
+        {item.description && <p className="mt-1.5 max-w-[34rem] font-display text-[1.12rem] italic leading-snug text-ink/70">{item.description}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {item.signature && <SignatureTag />}
+          {item.jain && <JainTag />}
+          {item.soldOut && <span className="rounded-full border border-ink/40 px-2 py-0.5 text-[0.72rem] font-medium leading-tight text-ink/80">Sold out today</span>}
         </div>
       </div>
-      <p className={`font-display text-[1.4rem] font-medium tabular-nums ${item.soldOut ? "line-through decoration-ink/40" : ""}`}>{rupees(item.priceInr)}</p>
     </li>
   );
 }
