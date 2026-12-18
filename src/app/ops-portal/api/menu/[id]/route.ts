@@ -1,11 +1,11 @@
-import { json, parseBody } from "@/lib/http";
+import { json, parseBody, guarded } from "@/lib/http";
 import { updateMenuItem } from "@/lib/menu";
 import { requireOpsRequest } from "@/lib/ops-guard";
 import { menuItemPatch } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
 
-export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const PATCH = guarded(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const guard = await requireOpsRequest(req);
   if (guard instanceof Response) return guard;
   const id = Number((await ctx.params).id);
@@ -14,4 +14,4 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!body.ok) return body.res;
   const item = await updateMenuItem(id, body.data);
   return item ? json({ item }) : json({ error: "Not found" }, 404);
-}
+}, "ops");

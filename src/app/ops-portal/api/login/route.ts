@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkCredentials } from "@/lib/ops-guard";
 import { opsBase, SESSION_COOKIE } from "@/lib/ops-config";
-import { json, parseBody } from "@/lib/http";
+import { json, parseBody, guarded } from "@/lib/http";
 import { clearEvents, clientIp, isLimited, recordEvent } from "@/lib/ratelimit";
 import { sessionCookieAttrs, signSession } from "@/lib/session";
 
@@ -13,7 +13,7 @@ const MAX_FAILS_PER_IP = 5;
 const MAX_FAILS_PER_USER = 20;
 const WINDOW_SEC = 15 * 60;
 
-export async function POST(req: Request) {
+export const POST = guarded(async (req: Request) => {
   const ip = clientIp(req.headers);
   const body = await parseBody(req, schema);
   if (!body.ok) return body.res;
@@ -38,4 +38,4 @@ export async function POST(req: Request) {
   const res = NextResponse.json({ ok: true, next: opsBase() || "/" }, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
   res.cookies.set(SESSION_COOKIE, token, sessionCookieAttrs(opsBase()));
   return res;
-}
+}, "ops");

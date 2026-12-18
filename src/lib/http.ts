@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { clientIp, isLimited, recordEvent } from "./ratelimit";
+import { OPS_UNAVAILABLE_MESSAGE, UNAVAILABLE_MESSAGE } from "./messages";
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
@@ -37,4 +38,26 @@ export async function throttlePublic(req: Request, bucket: string, max: number):
   }
   await recordEvent(bucket, ip);
   return null;
+}
+
+
+type Handler<A extends unknown[]> = (req: Request, ...args: A) => Promise<Response>;
+
+/**
+ * Wraps a route handler so an unexpected failure (database unreachable, missing DATABASE_URL, bad schema…)
+ * always answers with JSON instead of an empty 500. Browsers then show a useful message, never "Unexpected end of JSON input".
+ */
+export function guarded<A extends unknown[]>(fn: Handler<A>, kind: "public" | "ops" = "public"): Handler<A> {
+  return async (req, ...args) => {
+    try {
+      return await fn(req, ...args);
+    } catch (err) {
+      let path = "";
+      try {
+        path = new URL(req.url).pathname;
+      } catch {}
+      console.error(`[api] ${req.method} ${kind === "ops" ? "(portal)" : path} failed:`, err instanceof Error ? err.message : err);
+      return json({ error: kind === "ops" ? OPS_UNAVAILABLE_MESSAGE : UNAVAILABLE_MESSAGE, code: "unavailable" }, 503, { "Retry-After": "30" });
+    }
+  };
 }

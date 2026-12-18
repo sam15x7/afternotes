@@ -104,14 +104,14 @@ describe("ops API is protected", () => {
 
 describe("end to end: floor → guest menu, guest → floor", () => {
   it("Sold Out toggled by staff greys the dish on the public menu API immediately", async () => {
-    const before = (await (await publicMenu()).json()).items.find((i: { slug: string }) => i.slug === "avocado-bao");
+    const before = (await (await publicMenu(new Request("http://localhost/api/menu"))).json()).items.find((i: { slug: string }) => i.slug === "avocado-bao");
     expect(before.soldOut).toBe(false);
     const r = await patchMenu(json({ soldOut: true }, await authed(), "PATCH"), ctx(before.id));
     expect(r.status).toBe(200);
-    const after = (await (await publicMenu()).json()).items.find((i: { slug: string }) => i.slug === "avocado-bao");
+    const after = (await (await publicMenu(new Request("http://localhost/api/menu"))).json()).items.find((i: { slug: string }) => i.slug === "avocado-bao");
     expect(after.soldOut).toBe(true);
     await patchMenu(json({ priceInr: 475 }, await authed(), "PATCH"), ctx(before.id));
-    expect((await (await publicMenu()).json()).items.find((i: { slug: string }) => i.slug === "avocado-bao").priceInr).toBe(475);
+    expect((await (await publicMenu(new Request("http://localhost/api/menu"))).json()).items.find((i: { slug: string }) => i.slug === "avocado-bao").priceInr).toBe(475);
   });
 
   it("a guest booking with the Jain flag reaches the floor board and respects live capacity", async () => {

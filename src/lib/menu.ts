@@ -1,4 +1,5 @@
 import { query } from "./db";
+import { MENU_SEED } from "./seed";
 import type { MenuCategory } from "./validators";
 
 export { CATEGORY_LABELS, CATEGORY_ORDER, type MenuItem } from "./menu-meta";
@@ -43,6 +44,57 @@ const ORDER = `ORDER BY array_position(ARRAY['coffee','small','teppanyaki','main
 /** Guest-facing list: archived dishes never appear; sold-out ones do, greyed out. */
 export async function listPublicMenu(): Promise<MenuItem[]> {
   return (await query<Row>(`SELECT * FROM menu_items WHERE active ${ORDER}`)).map(map);
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
+/** The standard menu, used only while the database can't be reached so /menu always opens. Nothing is marked sold out. */
+export function standardMenu(): MenuItem[] {
+  const perCat: Record<string, number> = {};
+  return MENU_SEED.map((s, i) => {
+    perCat[s.category] = (perCat[s.category] ?? 0) + 10;
+    return {
+      id: -(i + 1),
+      slug: s.slug,
+      category: s.category,
+      name: s.name,
+      description: s.description,
+      priceInr: s.price,
+      veg: true,
+      jain: s.jain ?? false,
+      signature: s.signature ?? false,
+      soldOut: false,
+      active: true,
+      isSample: true,
+      image: s.image ? `/media/img/${s.image}.webp` : null,
+      sortOrder: perCat[s.category],
+    };
+  });
+}
+
+/** What guests see. `live` is false when we had to fall back to the standard menu (database unreachable or not yet seeded). */
+export async function loadPublicMenu(): Promise<{ items: MenuItem[]; live: boolean }> {
+  try {
+    const items = await withTimeout(listPublicMenu(), 6000);
+    if (items.length) return { items, live: true };
+  } catch (e) {
+    console.error("[menu] database unavailable, serving the standard menu:", e instanceof Error ? e.message : e);
+  }
+  return { items: standardMenu(), live: false };
 }
 
 export async function listAllMenu(): Promise<MenuItem[]> {

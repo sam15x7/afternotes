@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MenuExplorer } from "@/components/MenuExplorer";
-import { listPublicMenu } from "@/lib/menu";
+import { loadPublicMenu } from "@/lib/menu";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function MenuPage() {
-  const items = await listPublicMenu().catch(() => []);
+  const { items, live } = await loadPublicMenu();
   return (
     <main className="on-paper min-h-screen bg-paper pb-32 pt-28 text-ink md:pb-24">
       <div className="mx-auto max-w-4xl px-5 md:px-10">
@@ -28,7 +28,7 @@ export default async function MenuPage() {
             The menu is taking a moment to load. Please refresh, or ask the team to bring one to your table.
           </p>
         ) : (
-          <MenuExplorer initial={items} />
+          <MenuExplorer initial={items} initialLive={live} />
         )}
         <div className="mt-16 flex flex-col items-start gap-4 border-t hairline pt-10 sm:flex-row sm:items-center sm:justify-between">
           <p className="display-md">Hungry already?</p>

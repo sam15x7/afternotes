@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORY_LABELS, CATEGORY_ORDER, type MenuItem } from "@/lib/menu-meta";
 import { DishRow } from "./menu-ui";
+import { fetchJson } from "@/lib/fetch-json";
 
 type Filter = "all" | "veg" | "jain" | "signature";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -13,26 +14,26 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 const POLL_MS = 15_000;
 
-export function MenuExplorer({ initial }: { initial: MenuItem[] }) {
+export function MenuExplorer({ initial, initialLive = true }: { initial: MenuItem[]; initialLive?: boolean }) {
   const [items, setItems] = useState(initial);
   const [filter, setFilter] = useState<Filter>("all");
   const [active, setActive] = useState<string>(CATEGORY_ORDER[0]);
   const [updated, setUpdated] = useState<Date | null>(null);
   const [stale, setStale] = useState(false);
+  const [live, setLive] = useState(initialLive);
   const sections = useRef<Record<string, HTMLElement | null>>({});
 
   // Live sync: sold-out changes made on the floor appear here without a reload.
   const refresh = useCallback(async () => {
-    try {
-      const res = await fetch("/api/menu", { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      const data = (await res.json()) as { items: MenuItem[] };
-      setItems(data.items);
-      setUpdated(new Date());
-      setStale(false);
-    } catch {
+    const res = await fetchJson<{ items: MenuItem[]; live: boolean }>("/api/menu");
+    if (!res.ok || !Array.isArray(res.data.items) || res.data.items.length === 0) {
       setStale(true);
+      return;
     }
+    setItems(res.data.items);
+    setLive(res.data.live !== false);
+    setUpdated(new Date());
+    setStale(false);
   }, []);
   useEffect(() => {
     const id = setInterval(() => {
@@ -105,8 +106,14 @@ export function MenuExplorer({ initial }: { initial: MenuItem[] }) {
       </div>
 
       <p className="mt-4 flex items-center gap-2 text-sm text-ink/55" aria-live="polite">
-        <span className={`h-1.5 w-1.5 rounded-full ${stale ? "bg-leather" : "live-dot bg-[#2f8f4e]"}`} aria-hidden />
-        {stale ? "Reconnecting. Showing the last menu we loaded." : timeLabel ? `Live menu, updated ${timeLabel}` : "Live menu. Sold-out dishes update automatically."}
+        <span className={`h-1.5 w-1.5 rounded-full ${stale || !live ? "bg-leather" : "live-dot bg-[#2f8f4e]"}`} aria-hidden />
+        {stale
+          ? "Reconnecting. Showing the last menu we loaded."
+          : !live
+            ? "Showing our standard menu. Live availability is reconnecting, so please confirm with your server."
+            : timeLabel
+              ? `Live menu, updated ${timeLabel}`
+              : "Live menu. Sold-out dishes update automatically."}
       </p>
 
       {byCat.length === 0 ? (

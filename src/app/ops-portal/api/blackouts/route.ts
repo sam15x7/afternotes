@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { query } from "@/lib/db";
-import { json, parseBody } from "@/lib/http";
+import { json, parseBody, guarded } from "@/lib/http";
 import { requireOpsRequest } from "@/lib/ops-guard";
 import { ALL_SLOTS, isIsoDate } from "@/lib/time";
 import { ZONES } from "@/lib/zones";
@@ -19,7 +19,7 @@ const schema = z
   .refine((b) => (b.fromSlot === null) === (b.toSlot === null), "Set both a start and an end time, or neither for the whole day")
   .refine((b) => !b.fromSlot || !b.toSlot || b.fromSlot <= b.toSlot, "The end time must be after the start time");
 
-export async function POST(req: Request) {
+export const POST = guarded(async (req: Request) => {
   const guard = await requireOpsRequest(req);
   if (guard instanceof Response) return guard;
   const body = await parseBody(req, schema);
@@ -29,13 +29,13 @@ export async function POST(req: Request) {
     b.date, b.zone, b.fromSlot, b.toSlot, b.reason,
   ]);
   return json({ id: rows[0].id }, 201);
-}
+}, "ops");
 
-export async function DELETE(req: Request) {
+export const DELETE = guarded(async (req: Request) => {
   const guard = await requireOpsRequest(req);
   if (guard instanceof Response) return guard;
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isInteger(id)) return json({ error: "Bad id" }, 400);
   await query("DELETE FROM blackouts WHERE id = $1", [id]);
   return json({ ok: true });
-}
+}, "ops");

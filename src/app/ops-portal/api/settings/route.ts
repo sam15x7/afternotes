@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { json, parseBody } from "@/lib/http";
+import { json, parseBody, guarded } from "@/lib/http";
 import { requireOpsRequest } from "@/lib/ops-guard";
 import { getSettings, saveSetting } from "@/lib/settings";
 
@@ -17,17 +17,17 @@ const schema = z
   .partial()
   .refine((o) => Object.keys(o).length > 0, "Nothing to update");
 
-export async function GET(req: Request) {
+export const GET = guarded(async (req: Request) => {
   const guard = await requireOpsRequest(req);
   if (guard instanceof Response) return guard;
   return json({ settings: await getSettings() });
-}
+}, "ops");
 
-export async function PATCH(req: Request) {
+export const PATCH = guarded(async (req: Request) => {
   const guard = await requireOpsRequest(req);
   if (guard instanceof Response) return guard;
   const body = await parseBody(req, schema);
   if (!body.ok) return body.res;
   for (const [k, v] of Object.entries(body.data)) await saveSetting(k as never, v);
   return json({ settings: await getSettings() });
-}
+}, "ops");

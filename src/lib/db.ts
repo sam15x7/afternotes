@@ -81,9 +81,14 @@ async function createPglite(): Promise<Db> {
 
 const g = globalThis as unknown as { __afternotesDb?: Promise<Db> };
 
+/** The Neon/Vercel integration sets DATABASE_URL (and POSTGRES_URL); either works. */
+export function databaseUrl(): string | undefined {
+  return process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim() || undefined;
+}
+
 export function getDb(): Promise<Db> {
   if (!g.__afternotesDb) {
-    const url = process.env.DATABASE_URL?.trim();
+    const url = databaseUrl();
     if (url) g.__afternotesDb = createNeon(url);
     else if (process.env.VERCEL) {
       throw new Error("DATABASE_URL is not set. Add your Neon connection string in the Vercel project settings.");

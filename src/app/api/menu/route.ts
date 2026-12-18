@@ -1,8 +1,9 @@
-import { json } from "@/lib/http";
-import { listPublicMenu } from "@/lib/menu";
+import { guarded, json } from "@/lib/http";
+import { loadPublicMenu } from "@/lib/menu";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return json({ items: await listPublicMenu(), at: Date.now() });
-}
+export const GET = guarded(async () => {
+  const { items, live } = await loadPublicMenu();
+  return json({ items, live, at: Date.now() });
+});

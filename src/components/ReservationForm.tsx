@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { formatLongDate, formatSlot, addDays } from "@/lib/time";
+import { formatLongDate, formatSlot, addDays, ALL_SLOTS } from "@/lib/time";
+import { fetchJson } from "@/lib/fetch-json";
 import { OCCASIONS, ZONES, ZONE_INFO, type Zone } from "@/lib/zones";
 import { SITE, whatsappLink } from "@/lib/site";
 import type { SlotAvailability } from "@/lib/capacity";
@@ -41,6 +42,8 @@ export function ReservationForm({ todayIst, maxDate, defaultZone }: { todayIst: 
 
   const [slots, setSlots] = useState<SlotAvailability[] | null>(null);
   const [slotsError, setSlotsError] = useState("");
+  // When the booking system can't be reached we still take the request, by WhatsApp, rather than show an error.
+  const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -57,15 +60,23 @@ export function ReservationForm({ todayIst, maxDate, defaultZone }: { todayIst: 
     const ctl = new AbortController();
     setSlots(null);
     setSlotsError("");
-    fetch(`/api/slots?date=${date}&zone=${zone}&party=${party}`, { signal: ctl.signal, cache: "no-store" })
-      .then(async (r) => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data.error ?? "Couldn't load times");
-        setSlots(data.slots as SlotAvailability[]);
-        setSlot((cur) => (cur && (data.slots as SlotAvailability[]).find((s) => s.slot === cur)?.state === "available" ? cur : ""));
+    fetchJson<{ slots: SlotAvailability[] }>(`/api/slots?date=${date}&zone=${zone}&party=${party}`, { signal: ctl.signal })
+      .then((r) => {
+        if (r.offline) {
+          setOffline(true);
+          return;
+        }
+        setOffline(false);
+        if (!r.ok) {
+          setSlotsError(r.data.error ?? "Couldn't load times");
+          return;
+        }
+        const list = r.data.slots;
+        setSlots(list);
+        setSlot((cur) => (cur && list.find((x) => x.slot === cur)?.state === "available" ? cur : ""));
       })
       .catch((e) => {
-        if (e.name !== "AbortError") setSlotsError(e.message || "Couldn't load times");
+        if (e?.name !== "AbortError") setSlotsError("Couldn't load times");
       });
     return () => ctl.abort();
   }, [date, zone, party, reloadKey]);
@@ -90,26 +101,28 @@ export function ReservationForm({ todayIst, maxDate, defaultZone }: { todayIst: 
       setError("Pick a time to continue.");
       return;
     }
-    setBusy(true);
-    try {
-      const res = await fetch("/api/reservations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, email, date, slot, party, zone, jain, occasions, notes, website }),
-      });
-      const data = await res.json();
-      if (res.status === 201) {
-        setDone(data.reservation as Confirmed);
-        return;
-      }
-      setError(data.error ?? "Something went wrong. Please try again or call us.");
-      if (data.fields) setFields(data.fields);
-      if (res.status === 409) setReloadKey((k) => k + 1);
-    } catch {
-      setError("We couldn't reach the server. Check your connection, or call us on " + SITE.phoneDisplay + ".");
-    } finally {
-      setBusy(false);
+    if (offline) {
+      if (name.trim().length < 2) return setError("Add your name so we know who to look for.");
+      if (!/^(\+91|91|0)?[6-9]\d{9}$/.test(phone.replace(/[\s\-().]/g, ""))) return setError("Enter a valid Indian mobile number.");
+      const msg = `Hi Afternotes! I'd like to book a table. ${party} ${party === 1 ? "guest" : "guests"}, ${ZONE_INFO[zone].label}, ${formatLongDate(date)} at ${formatSlot(slot)}. Name: ${name.trim()}, phone ${phone.trim()}.${jain ? " Jain / no onion-garlic." : ""}${occasions.length ? ` Occasion: ${occasions.join(", ").replace(/_/g, " ")}.` : ""}${notes.trim() ? ` Notes: ${notes.trim()}` : ""}`;
+      window.open(whatsappLink(msg), "_blank", "noopener,noreferrer");
+      return;
     }
+    setBusy(true);
+    const res = await fetchJson<{ reservation: Confirmed }>("/api/reservations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, phone, email, date, slot, party, zone, jain, occasions, notes, website }),
+    });
+    setBusy(false);
+    if (res.status === 201) {
+      setDone(res.data.reservation);
+      return;
+    }
+    if (res.offline) setOffline(true);
+    setError(res.data.error ?? "Something went wrong. Please try again or call us.");
+    if (res.data.fields) setFields(res.data.fields);
+    if (res.status === 409) setReloadKey((k) => k + 1);
   }
 
   if (done) return <Ticket data={done} onAgain={() => { setDone(null); setSlot(""); setReloadKey((k) => k + 1); }} />;
@@ -167,7 +180,20 @@ export function ReservationForm({ todayIst, maxDate, defaultZone }: { todayIst: 
       <fieldset>
         <legend className={legend}>Time</legend>
         <div className="mt-3 space-y-5" aria-live="polite">
-          {slotsError ? (
+          {offline ? (
+            <div className="space-y-3">
+              <p className="rounded-xl border border-[#b7791f]/50 bg-[#fdf0cf] px-4 py-3 text-[#6b4208]">
+                Live availability is reconnecting. Pick the time you&apos;d like and we&apos;ll confirm it with you on WhatsApp.
+              </p>
+              <label className="sr-only" htmlFor="res-time">Preferred time</label>
+              <select id="res-time" className="field !w-auto" value={slot} onChange={(e) => setSlot(e.target.value)}>
+                <option value="">Choose a time</option>
+                {ALL_SLOTS.map((t) => (
+                  <option key={t} value={t}>{formatSlot(t)}</option>
+                ))}
+              </select>
+            </div>
+          ) : slotsError ? (
             <p className="text-[#a3382a]">{slotsError}</p>
           ) : !slots ? (
             <p className="text-ink/55">Checking tables…</p>
@@ -260,9 +286,9 @@ export function ReservationForm({ todayIst, maxDate, defaultZone }: { todayIst: 
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <button type="submit" className="btn btn-door sm:min-w-56" disabled={busy}>
-          {busy ? "Holding your table…" : "Reserve table"}
+          {busy ? "Holding your table…" : offline ? "Send request on WhatsApp" : "Reserve table"}
         </button>
-        <p className="text-sm text-ink/60">Free to book. You&apos;ll get a confirmation code straight away.</p>
+        <p className="text-sm text-ink/60">{offline ? "We\u2019ll reply on WhatsApp to confirm your table." : "Free to book. You\u2019ll get a confirmation code straight away."}</p>
       </div>
     </form>
   );

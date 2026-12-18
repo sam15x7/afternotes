@@ -1,10 +1,10 @@
-import { json, parseBody, throttlePublic } from "@/lib/http";
+import { json, parseBody, throttlePublic, guarded } from "@/lib/http";
 import { createReservation } from "@/lib/reservations";
 import { reservationInput } from "@/lib/validators";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
+export const POST = guarded(async (req: Request) => {
   const limited = await throttlePublic(req, "reserve", 12);
   if (limited) return limited;
   const body = await parseBody(req, reservationInput);
@@ -18,4 +18,4 @@ export async function POST(req: Request) {
     },
     201,
   );
-}
+});

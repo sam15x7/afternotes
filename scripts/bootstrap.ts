@@ -1,10 +1,10 @@
 // Runs during `vercel-build`: applies the schema and inserts the starter menu + settings
 // (never demo reservations/events). Idempotent. Skipped when DATABASE_URL is absent.
-import { getDb, migrate } from "../src/lib/db";
+import { databaseUrl, getDb, migrate } from "../src/lib/db";
 import { seedMenu, seedSettings } from "../src/lib/seed";
 
 async function main() {
-  if (!process.env.DATABASE_URL) {
+  if (!databaseUrl()) {
     console.log("bootstrap: DATABASE_URL not set, skipping database setup.");
     return;
   }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Photo } from "./Photo";
 import { EVENT_TYPES, type EventType } from "@/lib/event-meta";
 import { SITE, whatsappLink } from "@/lib/site";
+import { fetchJson } from "@/lib/fetch-json";
 
 const OFFERS: { type: EventType; title: string; text: string }[] = [
   { type: "glasshouse_dinner", title: "Glasshouse private dinners", text: "Take the glass-walled room for a seated dinner, set menu or chef's-counter evening." },
@@ -71,7 +72,9 @@ function EventDialog({ dialogRef, initialType }: { dialogRef: React.RefObject<HT
 
   useEffect(() => setForm((f) => ({ ...f, eventType: initialType })), [initialType]);
   useEffect(() => {
-    fetch("/api/events", { cache: "no-store" }).then((r) => r.json()).then(setCfg).catch(() => {});
+    fetchJson<{ upiId: string; depositAmount: number }>("/api/events").then((r) => {
+      if (r.ok && r.data.upiId) setCfg({ upiId: r.data.upiId, depositAmount: r.data.depositAmount });
+    });
   }, []);
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -87,25 +90,19 @@ function EventDialog({ dialogRef, initialType }: { dialogRef: React.RefObject<HT
   async function submit(demoDeposit: boolean) {
     setBusy(true);
     setError("");
-    try {
-      const res = await fetch("/api/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, guests: Number(form.guests), demoDeposit, website }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error ?? "Something went wrong.");
-        setStep("details");
-        return;
-      }
-      setResult(data.inquiry);
-      setStep("done");
-    } catch {
-      setError("We couldn't reach the server. Please try again or call us.");
-    } finally {
-      setBusy(false);
+    const res = await fetchJson<{ inquiry: { depositStatus: string; depositRef: string | null; depositAmount: number } }>("/api/events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...form, guests: Number(form.guests), demoDeposit, website }),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.data.error ?? "Something went wrong.");
+      setStep("details");
+      return;
     }
+    setResult(res.data.inquiry);
+    setStep("done");
   }
 
   function toDeposit(e: React.FormEvent) {

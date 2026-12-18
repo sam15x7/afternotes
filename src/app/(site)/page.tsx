@@ -5,7 +5,7 @@ import { MenuPreview } from "@/components/MenuPreview";
 import { ReelsStrip } from "@/components/ReelsStrip";
 import { ReservationForm } from "@/components/ReservationForm";
 import { Spaces } from "@/components/Spaces";
-import { listPublicMenu } from "@/lib/menu";
+import { loadPublicMenu } from "@/lib/menu";
 import { SITE, whatsappLink } from "@/lib/site";
 import { addDays, istNow } from "@/lib/time";
 import { isZone } from "@/lib/zones";
@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
 export default async function Home({ searchParams }: { searchParams: Promise<{ zone?: string }> }) {
   const { zone } = await searchParams;
   const today = istNow().date;
-  const [items, advanceDays] = await Promise.all([
-    listPublicMenu().catch(() => []),
+  const [{ items }, advanceDays] = await Promise.all([
+    loadPublicMenu(),
     getSettings().then((s) => s.advanceDays).catch(() => 60),
   ]);
 
