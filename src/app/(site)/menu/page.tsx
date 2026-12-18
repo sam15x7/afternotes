@@ -4,7 +4,7 @@ import { MenuExplorer } from "@/components/MenuExplorer";
 import { Photo } from "@/components/Photo";
 import { loadPublicMenu } from "@/lib/menu";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 15; // served from the edge cache; the page itself refreshes sold-out status live
 
 export const metadata: Metadata = {
   title: "Live Menu",

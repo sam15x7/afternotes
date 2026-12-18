@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { query } from "./db";
 import { MENU_SEED } from "./seed";
 import type { MenuCategory } from "./validators";
@@ -96,6 +97,9 @@ export async function loadPublicMenu(): Promise<{ items: MenuItem[]; live: boole
   }
   return { items: standardMenu(), live: false };
 }
+
+/** Same data, kept for 15s per server so page loads don't each wait on the database. */
+export const cachedPublicMenu = unstable_cache(loadPublicMenu, ["public-menu"], { revalidate: 15 });
 
 export async function listAllMenu(): Promise<MenuItem[]> {
   return (await query<Row>(`SELECT * FROM menu_items ${ORDER}`)).map(map);
